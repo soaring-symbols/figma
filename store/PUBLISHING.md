@@ -34,5 +34,5 @@ Figma uploads `dist/code.js` and `dist/ui.html`, the files `manifest.json` names
 ## After publishing
 
 - Push the commits the version was built from.
-- If the update brings a change users notice, add a line for it under `### Ecosystem` in the release notes of the soaring-symbols release that shipped the feature (`docs/RELEASING.md` in the library repo says how). A plugin counts once its update is live on the Community, not while in review.
+- If the update brings a change users notice, add a `## <date>` section for it to `content/changelog/figma.md` in soaring-symbols/website, dated the day users could have it (`content/changelog/README.md` there says how). That is the day its update is live on the Community, not while in review.
 - Keep `LISTING.md` in step with what is live, and drop the "in review" note from `README.md` once the first publication is approved.
