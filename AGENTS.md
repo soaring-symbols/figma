@@ -28,15 +28,15 @@ When the library releases a new minor line, update the plugin in one change: set
 
 ## Commands
 
-| Command             | What it does                                                                               |
-| :------------------ | :----------------------------------------------------------------------------------------- |
-| `npm run build`     | Build `dist/` (git-ignored); Figma loads it from there.                                    |
-| `npm run watch`     | Rebuild on change.                                                                         |
-| `npm run preview`   | Build, then serve the repository at `http://localhost:4174` (esbuild) for `dev/host.html`. |
-| `npm run typecheck` | `tsc --noEmit`.                                                                            |
-| `npm run lint`      | ESLint, then Prettier in check mode.                                                       |
-| `npm run format`    | Prettier.                                                                                  |
-| `npm test`          | `node --test` on `test/**/*.test.ts` (Node 22.18+).                                        |
+| Command | What it does |
+| :--- | :--- |
+| `npm run build` | Build `dist/` (git-ignored); Figma loads it from there. |
+| `npm run watch` | Rebuild on change. |
+| `npm run preview` | Build, then serve the repository at `http://localhost:4174` (esbuild) for `dev/host.html`. |
+| `npm run typecheck` | `tsc --noEmit`. |
+| `npm run lint` | ESLint, then Prettier in check mode. |
+| `npm run format` | Prettier. |
+| `npm test` | `node --test` on `test/**/*.test.ts` (Node 22.18+). |
 
 Dependencies are tracked in both `package-lock.json` and `bun.lock`; update both together. TypeScript is not listed: npm and bun install it as a peer of `typescript-eslint`, whose range decides the version `tsc` runs.
 
@@ -51,5 +51,5 @@ Dependencies are tracked in both `package-lock.json` and `bun.lock`; update both
 
 ## Conventions
 
-- Prettier (4 spaces, single quotes, no semicolons, trailing commas, width 80) and ESLint with `typescript-eslint`, including a blank line before `return`, as in the library repo.
+- Prettier (4 spaces, single quotes, no semicolons, trailing commas, width 80) and ESLint with `typescript-eslint`, including a blank line before `return`, as in the library repo. Markdown is left to markdownlint: `*.md` is in `.prettierignore`, since Prettier pads tables to line up their columns and has no option to stop it, so tables stay compact (`| a | b |`).
 - Commits follow Conventional Commits, e.g. `feat: add a tail filter`, `fix: keep mono color on reopen`.
