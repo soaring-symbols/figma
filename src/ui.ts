@@ -29,7 +29,8 @@ import {
     thumbnailUrl,
     darkThumbnailUrl,
     tintSvg,
-    typeLabel,
+    rowKey,
+    rowLabel,
 } from './data'
 import {
     DEFAULT_SETTINGS,
@@ -481,33 +482,34 @@ const showOwner = (owner: MarkOwner) => {
             ...(history.length
                 ? [el('h2', { className: 'section-title' }, set.title)]
                 : []),
-            ...[...new Set(set.tiles.map((tile) => tile.type))].flatMap(
-                (type) => {
-                    const tiles = set.tiles.filter((tile) => tile.type === type)
+            ...[...new Set(set.tiles.map(rowKey))].flatMap((key) => {
+                const tiles = set.tiles.filter((tile) => rowKey(tile) === key)
+                const [{ type, tail }] = tiles
 
-                    return [
+                return [
+                    el(
+                        'div',
+                        { className: 'type-title' },
+                        el('h3', {}, capitalize(rowLabel(tiles[0]))),
                         el(
-                            'div',
-                            { className: 'type-title' },
-                            el('h3', {}, capitalize(typeLabel(type))),
-                            el(
-                                'span',
-                                { className: 'secondary' },
-                                TYPE_HINTS[type] ?? '',
-                            ),
+                            'span',
+                            { className: 'secondary' },
+                            tail
+                                ? 'Another tail it flies'
+                                : (TYPE_HINTS[type] ?? ''),
                         ),
-                        row(
-                            ...columns.map((column) => {
-                                const tile = tiles.find(column.has)
+                    ),
+                    row(
+                        ...columns.map((column) => {
+                            const tile = tiles.find(column.has)
 
-                                return tile
-                                    ? tileButton(owner, tile)
-                                    : el('span', { className: 'tile-missing' })
-                            }),
-                        ),
-                    ]
-                },
-            ),
+                            return tile
+                                ? tileButton(owner, tile)
+                                : el('span', { className: 'tile-missing' })
+                        }),
+                    ),
+                ]
+            }),
         ]),
     )
     content.scrollTop = 0

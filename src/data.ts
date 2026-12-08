@@ -66,6 +66,8 @@ export interface AssetTile {
     dark: boolean
     /** For an older mark from the airline's history, the year it was introduced. */
     since?: number
+    /** For another tail the airline flies, its name and folder. */
+    tail?: { name: string; slug: string }
 }
 
 // An airline, rather than an alliance: only airlines have a country. (The
@@ -79,14 +81,39 @@ export const isAirline = (owner: MarkOwner): owner is Airline =>
 const markRoot = (owner: MarkOwner) =>
     isAirline(owner) ? 'airlines' : 'alliances'
 
-// A file of the current marks, or with `mark` of the older ones introduced
-// in mark.since
+// Another tail design an airline flies beside its usual one (JetBlue's
+// patterns), with only a tail in its assets. `tails` came in a later 0.6
+// release; spelled out until the bundled dependency has it.
+export interface OtherTail {
+    name: string
+    slug: string
+    assets: AssetsWithDark
+}
+
+// The airline's other tails, in its own order: none for an alliance or for
+// data from before they came in
+export const otherTails = (owner: MarkOwner): readonly OtherTail[] =>
+    (isAirline(owner) &&
+        (owner as Airline & { tails?: readonly OtherTail[] }).tails) ||
+    []
+
+// The folder of an older set of marks (history/<since>/) or of another tail
+// (tails/<slug>/) inside the airline's
+const subfolder = (from?: HistoricalMarks | OtherTail): string =>
+    !from
+        ? ''
+        : 'since' in from
+          ? `/history/${from.since}`
+          : `/tails/${from.slug}`
+
+// A file of the current marks, or with `from` of the older ones introduced
+// in from.since or of another tail
 export const assetUrl = (
     owner: MarkOwner,
     variant: string,
-    mark?: HistoricalMarks,
+    from?: HistoricalMarks | OtherTail,
 ): string =>
-    `${cdnBase(dataVersion)}/${markRoot(owner)}/${owner.slug}${mark ? `/history/${mark.since}` : ''}/${variant}.svg`
+    `${cdnBase(dataVersion)}/${markRoot(owner)}/${owner.slug}${subfolder(from)}/${variant}.svg`
 
 // Whether fetched JSON is a usable airline or alliance list: a non-empty
 // array of entries that each have a name, a slug and assets (empty for an
@@ -209,19 +236,24 @@ type AssetsWithDark = Partial<
     Record<MarkType, { color?: boolean; mono?: boolean; dark?: boolean }>
 >
 
-// A tile for each file the airline or alliance ships: the color version,
-// the -mono one when it exists (always there for single-color marks) and
-// the -dark one for dark backgrounds when it exists. With `mark`, the files
-// of that older set from its history.
-export const getAssetTiles = (
+// A tile for each file of one set of marks: the color version, the -mono
+// one when it exists (always there for single-color marks) and the -dark
+// one for dark backgrounds when it exists. `from` is the older set or the
+// other tail the files belong to.
+const setTiles = (
     owner: MarkOwner,
-    mark?: HistoricalMarks,
+    types: readonly MarkType[],
+    assets: AssetsWithDark,
+    from?: HistoricalMarks | OtherTail,
 ): AssetTile[] =>
-    (isAirline(owner) ? ASSET_TYPES : ALLIANCE_TYPES).flatMap((type) => {
-        // An alliance's map has no tail, which it never asks for
-        const assets: AssetsWithDark = mark?.assets ?? owner.assets
+    types.flatMap((type) => {
         const info = assets[type]
         if (!info) return []
+        const origin = !from
+            ? {}
+            : 'since' in from
+              ? { since: from.since }
+              : { tail: { name: from.name, slug: from.slug } }
 
         const tile = (
             variant: string,
@@ -229,10 +261,10 @@ export const getAssetTiles = (
         ): AssetTile => ({
             type,
             variant,
-            url: assetUrl(owner, variant, mark),
+            url: assetUrl(owner, variant, from),
             mono,
             dark,
-            ...(mark && { since: mark.since }),
+            ...origin,
         })
         const tiles: AssetTile[] = []
         if (info.color) tiles.push(tile(type))
@@ -241,6 +273,25 @@ export const getAssetTiles = (
 
         return tiles
     })
+
+// A tile for each file the airline or alliance ships, then for each of the
+// airline's other tails. With `mark`, the files of that older set from its
+// history.
+export const getAssetTiles = (
+    owner: MarkOwner,
+    mark?: HistoricalMarks,
+): AssetTile[] => {
+    // An alliance's map has no tail, which it never asks for
+    const types = isAirline(owner) ? ASSET_TYPES : ALLIANCE_TYPES
+    if (mark) return setTiles(owner, types, mark.assets, mark)
+
+    return [
+        ...setTiles(owner, types, owner.assets),
+        ...otherTails(owner).flatMap((tail) =>
+            setTiles(owner, ['tail'], tail.assets, tail),
+        ),
+    ]
+}
 
 // The marks the airline or alliance used before its current ones, newest
 // first. Each was used from its `since` until the next one's, the newest
@@ -300,13 +351,26 @@ export const tintSvg = (svg: string, color: string): string =>
 export const typeLabel = (type: MarkType): string =>
     type === 'logo-stacked' ? 'stacked logo' : type
 
+// The row of the detail view a tile goes in: one per mark type, and one per
+// other tail
+export const rowKey = (tile: AssetTile): string =>
+    tile.tail ? `${tile.type}/${tile.tail.slug}` : tile.type
+
+// A row's mark type in words, with the name of another tail: "tail (Dots)"
+export const rowLabel = (tile: AssetTile): string =>
+    `${typeLabel(tile.type)}${tile.tail ? ` (${tile.tail.name})` : ''}`
+
 // The layer name of an inserted mark, e.g. "Vietnam Airlines logo (mono)",
 // "SkyTeam icon", "Ryanair logo (dark)", or for an older one "Sun PhuQuoc
-// Airways logo (2025, mono)"
+// Airways logo (2025, mono)", or for another tail "JetBlue Airways tail
+// (Dots, mono)"
 export const layerName = (owner: MarkOwner, tile: AssetTile): string => {
-    const notes = [tile.since, tile.mono && 'mono', tile.dark && 'dark'].filter(
-        Boolean,
-    )
+    const notes = [
+        tile.tail?.name,
+        tile.since,
+        tile.mono && 'mono',
+        tile.dark && 'dark',
+    ].filter(Boolean)
 
     return `${owner.name} ${typeLabel(tile.type)}${notes.length ? ` (${notes.join(', ')})` : ''}`
 }

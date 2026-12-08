@@ -23,6 +23,9 @@ import {
     isLineRelease,
     layerName,
     markTitle,
+    otherTails,
+    rowKey,
+    rowLabel,
     searchAirlines,
     searchAlliances,
     setDataVersion,
@@ -384,6 +387,80 @@ describe('earlier marks', () => {
             layerName(air, getAssetTiles(air)[1]),
             'Korean Air logo (mono)',
         )
+    })
+})
+
+describe('other tails', () => {
+    const info = (mono: boolean, dark: boolean) => ({
+        color: true,
+        mono,
+        dark,
+        colors: [],
+    })
+    // No airline has other tails yet, and the bundled types don't know them
+    const jetblue = fake({
+        name: 'JetBlue Airways',
+        slug: 'jetblue-airways',
+        assets: { icon: info(false, false), tail: info(true, false) },
+        tails: [
+            { name: 'Dots', slug: 'dots', assets: { tail: info(true, true) } },
+            {
+                name: 'Bars',
+                slug: 'bars',
+                assets: { tail: info(false, false) },
+            },
+        ],
+    } as Partial<Airline>)
+
+    it("lists each one's files after the airline's own, in its order", () => {
+        setDataVersion()
+        assert.deepEqual(
+            getAssetTiles(jetblue).map((tile) => [tile.url, tile.tail?.slug]),
+            [
+                [`${CDN}/airlines/jetblue-airways/icon.svg`, undefined],
+                [`${CDN}/airlines/jetblue-airways/tail.svg`, undefined],
+                [`${CDN}/airlines/jetblue-airways/tail-mono.svg`, undefined],
+                [`${CDN}/airlines/jetblue-airways/tails/dots/tail.svg`, 'dots'],
+                [
+                    `${CDN}/airlines/jetblue-airways/tails/dots/tail-mono.svg`,
+                    'dots',
+                ],
+                [
+                    `${CDN}/airlines/jetblue-airways/tails/dots/tail-dark.svg`,
+                    'dots',
+                ],
+                [`${CDN}/airlines/jetblue-airways/tails/bars/tail.svg`, 'bars'],
+            ],
+        )
+    })
+
+    it('gives each one a row of its own, named after it', () => {
+        const tiles = getAssetTiles(jetblue)
+        assert.deepEqual(
+            [...new Set(tiles.map(rowKey))],
+            ['icon', 'tail', 'tail/dots', 'tail/bars'],
+        )
+        assert.equal(rowLabel(tiles[1]), 'tail')
+        assert.equal(rowLabel(tiles[3]), 'tail (Dots)')
+    })
+
+    it('names their layers with the tail', () => {
+        const tiles = getAssetTiles(jetblue)
+        assert.equal(
+            layerName(jetblue, tiles[3]),
+            'JetBlue Airways tail (Dots)',
+        )
+        assert.equal(
+            layerName(jetblue, tiles[4]),
+            'JetBlue Airways tail (Dots, mono)',
+        )
+        assert.equal(layerName(jetblue, tiles[1]), 'JetBlue Airways tail')
+    })
+
+    it('leaves them out of older marks, and has none without them', () => {
+        const air = { ...jetblue, history: [{ since: 2009, assets: {} }] }
+        assert.deepEqual(getAssetTiles(air, earlierMarks(air)[0]), [])
+        assert.deepEqual(otherTails(fake({})), [])
     })
 })
 
